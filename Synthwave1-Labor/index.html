@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synthwave 1 Labor</title>
+<meta name="description" content="Experimentierlabor für die Synthwave-1-Spur des Songs ACID RAIN: Ein Störbalken wie auf einem alten Röhrenfernseher erscheint im Takt der Spur, und über Regler lassen sich Form, Rauschen, Kanten, Glühen und Bewegung live verändern. Mit Varianten zum Umschalten, eigenen gespeicherten Einstellungen und Aufnahme als Video direkt im Browser. Ähnlich einem Visualizer oder VJ-Tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+/* VOICE work tool, studio
+   IDEA the control desk of a broadcast monitor: a picture tube and a row of trimmers
+   PICTURE the live 16:9 screen, as large as the window allows
+   COLOUR near-black ground, warm off-white ink, signal orange from the mapping as the one accent
+   TYPE Schibsted Grotesk for both
+   LAYOUT laptop: screen left, control rack right; phone: screen, transport, then controls */
+:root{color-scheme:dark;--bg:#111214;--panel:#1a1b1f;--edge:#2c2d33;--ink:#ecebe7;--mute:#9a9893;--acc:#ff5a3c;--layer:#9a7bff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1400px;margin:0 auto;padding-block:20px 48px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:14px}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+header p{margin:0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:980px){.grid{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.left{position:sticky;top:12px}}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.screen:fullscreen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;background:#000}
+.screen:fullscreen canvas{object-fit:contain}
+.rec{position:absolute;top:12px;left:12px;background:var(--acc);color:#fff;font-weight:600;font-size:13px;border-radius:999px;padding:3px 10px}
+.transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0 10px}
+button{font:inherit;color:var(--ink);background:transparent;border:1.5px solid var(--edge);border-radius:999px;padding:8px 16px;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600;min-width:104px}
+button.hot{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.time{font-variant-numeric:tabular-nums;color:var(--mute);margin-left:auto}
+.timeline{height:84px;border:1px solid var(--edge);border-radius:6px;overflow:hidden;cursor:pointer;position:relative}
+.timeline canvas{width:100%;height:100%;display:block}
+.msg{color:var(--acc);margin:8px 0 0;min-height:1.5em}
+.rack{display:grid;gap:12px}
+.box{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:12px 14px}
+.box h2{font-size:15px;margin:0 0 8px;font-weight:600}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{padding:6px 12px;min-height:36px;font-size:14px}
+.presets button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;align-items:center;gap:8px;min-height:34px}
+.row label{color:var(--mute);font-size:14px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.check{display:flex;align-items:center;gap:8px;min-height:34px;color:var(--mute);font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--acc)}
+.save{display:flex;gap:6px;margin-top:10px}
+.save input{flex:1;font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:1.5px solid var(--edge);border-radius:8px;padding:6px 10px}
+select{font:inherit;font-size:15px;background:var(--bg);color:var(--ink);border:1.5px solid var(--edge);border-radius:8px;padding:7px 8px;min-height:40px}
+.exp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Synthwave 1 Labor</h1>
+  <p>Regler bewegen, Ergebnis sofort sehen. Timing aus eurem Mapping, 0:00 bis 1:10.</p>
+</header>
+<div class="grid">
+  <div class="left">
+    <div class="screen" id="screen">
+      <canvas id="stage" width="1920" height="1080" aria-label="Vorschau Synthwave 1"></canvas>
+      <span class="rec" id="recBadge" hidden>Aufnahme läuft</span>
+    </div>
+    <div class="transport">
+      <button class="main" id="play">Abspielen</button>
+      <button id="restart">Von vorn</button>
+      <button id="fs">Vollbild</button>
+      <span class="time" id="time">0:00.0 / 1:10.0</span>
+    </div>
+    <div class="timeline" id="tl" aria-label="Timeline, klicken zum Springen"><canvas id="tlc"></canvas></div>
+    <p class="msg" id="msg" role="status"></p>
+    <label class="note" id="songPick" hidden>Song nicht gefunden. Lade die MP3 hier: <input type="file" id="songFile" accept="audio/*"></label>
+  </div>
+
+  <div class="rack" id="rack">
+    <div class="box">
+      <h2>Varianten</h2>
+      <div class="presets" id="presets"></div>
+      <div class="save">
+        <input id="saveName" placeholder="Name der Variante" maxlength="30">
+        <button id="saveBtn">Merken</button>
+      </div>
+      <p class="note">Gemerkte Varianten bleiben in diesem Browser gespeichert.</p>
+    </div>
+    <div class="box">
+      <h2>Video exportieren</h2>
+      <div class="exp">
+        <select id="recMode" aria-label="Länge der Aufnahme">
+          <option value="full">Ganze Sequenz (1:10)</option>
+          <option value="10">10 s ab Abspielposition</option>
+        </select>
+        <button class="hot" id="recBtn">Aufnehmen</button>
+      </div>
+      <p class="note" id="recNote">Die Aufnahme läuft in Echtzeit mit Ton mit. Danach lädt der Browser die Datei herunter.</p>
+      <div class="exp" style="margin-top:10px"><button id="copyBtn">Einstellungen kopieren</button></div>
+      <p class="note">Kopiert alle Reglerwerte als Text, zum Beispiel zum Teilen mit dem Team.</p>
+    </div>
+    <div id="sliders" class="rack"></div>
+  </div>
+</div>
+</div>
+
+<audio id="au" preload="auto" src="02_ACID_RAIN.mp3"></audio>
+
+<script>
+{
+const NOTES = [[1.241, 1.971, 1, 0], [2.283, 2.526, 3, 0], [2.571, 2.794, 4, 0], [2.83, 3.053, 1, 0], [3.921, 4.663, 1, 0], [5.531, 6.289, 0, 0], [7.169, 7.343, 1, 0], [8.203, 8.965, 1, 0], [9.825, 10.571, 1, 0], [11.933, 12.736, 1, 0], [13.032, 13.227, 3, 0], [13.284, 13.523, 4, 0], [13.543, 13.791, 1, 0], [14.642, 15.421, 1, 0], [16.215, 16.982, 1, 1], [17.833, 18.121, 1, 1], [18.916, 19.686, 1, 1], [20.562, 21.811, 1, 1], [22.95, 23.688, 1, 0], [24.005, 24.236, 3, 0], [24.293, 24.503, 4, 0], [24.54, 24.763, 1, 0], [25.631, 26.373, 1, 0], [27.24, 27.999, 0, 0], [28.887, 29.065, 1, 0], [29.925, 30.683, 1, 0], [31.534, 32.293, 1, 0], [35.261, 35.512, 1, 0], [36.364, 37.13, 1, 0], [38.075, 38.833, 0, 0], [39.721, 39.887, 1, 0], [40.755, 41.359, 1, 0], [42.17, 43.448, 1, 0], [44.449, 45.252, 2, 0], [45.548, 45.743, 4, 0], [45.787, 46.039, 5, 0]];
+const END = 69.95;
+const SECTIONS = [[0,"Morsecode"],[21.97,"Bass-Klapp"],[41.63,"Steigerung & Rausch"],[65.27,"Gesang"]];
+
+const GROUPS = [
+  ["Form", [
+    ["thick","Dicke",0.3,2.5,0.05],
+    ["levTop","Höchste Lage",0.05,0.5,0.01],
+    ["levBot","Tiefste Lage",0.5,0.95,0.01],
+  ]],
+  ["Füllung", [
+    ["noise","Rauschen",0,1,0.01],
+    ["grain","Korngröße",1,12,1],
+    ["bright","Helligkeit",0.3,1.6,0.05],
+    ["boil","Flimmertempo",20,300,5],
+    ["bgNoise","Bildrauschen",0,0.4,0.01],
+  ]],
+  ["Kanten", [
+    ["softC","Weich Mitte",0,1,0.01],
+    ["softS","Weich Seiten",0,1.5,0.01],
+    ["curve","Verlauf",0.5,5,0.1],
+    ["wobble","Welligkeit",0,0.4,0.01],
+  ]],
+  ["Licht", [
+    ["glow","Glühen",0,0.6,0.01],
+    ["hue","Farbton",0,360,1],
+    ["sat","Färbung",0,1,0.01],
+  ]],
+  ["Bewegung", [
+    ["settle","Nachrollen",0,1,0.01],
+    ["tear","Bildriss",0,1,0.01],
+    ["jitter","Zittern",0,1,0.01],
+    ["after","Nachleuchten",0,0.4,0.01],
+    ["offset","Versatz s",-1.5,1.5,0.05],
+  ]],
+];
+const CHECKS = [["echo","Echo bei mehrschichtigen Noten"],["scan","Scanlines"]];
+
+const BASE = {thick:1,levTop:0.26,levBot:0.80,noise:1,grain:4,bright:1,boil:90,bgNoise:0,softC:0.06,softS:0.81,curve:2.4,wobble:0.04,glow:0.18,hue:205,sat:0.25,settle:1,tear:0.6,jitter:0.3,after:0.09,offset:0,echo:true,scan:true};
+const PRESETS = {
+  "V1 Weißer Balken": {...BASE,noise:0,softC:0.01,softS:0.01,curve:1,wobble:0,glow:0,sat:0,after:0.09},
+  "V2 Rauschbalken": {...BASE,softC:0.55,softS:0.55,curve:1,wobble:0.25,glow:0.2,thick:1.05},
+  "V3 Kastig": {...BASE},
+};
+let custom = {};
+try { custom = JSON.parse(localStorage.getItem("sw1-custom") || "{}") || {}; } catch(e) { custom = {}; }
+let P = {...PRESETS["V3 Kastig"]};
+let current = "V3 Kastig";
+
+const $ = id => document.getElementById(id);
+const au = $("au"), cv = $("stage"), ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const msg = $("msg");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fmt = t => { t = Math.round(Math.max(0,t)*10)/10; const m = Math.floor(t/60), s = t-m*60; return m+":"+(s<10?"0":"")+s.toFixed(1); };
+function rng(seed){ seed = (seed>>>0) || 1; return () => { seed = (seed*1664525+1013904223)>>>0; return seed/4294967296; }; }
+
+/* ---------- controls ---------- */
+const inputs = {};
+function decimals(step){ return step >= 1 ? 0 : String(step).split(".")[1].length; }
+function buildControls(){
+  const host = $("sliders");
+  host.innerHTML = GROUPS.map(([name, list]) =>
+    '<div class="box"><h2>'+name+'</h2>' + list.map(([k,l,mn,mx,st]) =>
+      '<div class="row"><label for="p-'+k+'">'+l+'</label><input type="range" id="p-'+k+'" min="'+mn+'" max="'+mx+'" step="'+st+'"><output id="o-'+k+'"></output></div>').join("") +
+    (name === "Bewegung" ? CHECKS.map(([k,l]) => '<label class="check"><input type="checkbox" id="p-'+k+'">'+l+'</label>').join("") : "") +
+    '</div>').join("");
+  GROUPS.forEach(([,list]) => list.forEach(([k,,,,st]) => {
+    const el = $("p-"+k); inputs[k] = el;
+    el.addEventListener("input", () => { P[k] = parseFloat(el.value); $("o-"+k).textContent = P[k].toFixed(decimals(st)).replace(".",","); markCustom(); updateTint(); });
+  }));
+  CHECKS.forEach(([k]) => { const el = $("p-"+k); inputs[k] = el; el.addEventListener("change", () => { P[k] = el.checked; markCustom(); }); });
+}
+function syncControls(){
+  GROUPS.forEach(([,list]) => list.forEach(([k,,,,st]) => { inputs[k].value = P[k]; $("o-"+k).textContent = Number(P[k]).toFixed(decimals(st)).replace(".",","); }));
+  CHECKS.forEach(([k]) => inputs[k].checked = !!P[k]);
+  updateTint();
+}
+function renderPresets(){
+  const all = {...PRESETS, ...custom};
+  const host = $("presets"); host.textContent = "";
+  Object.keys(all).forEach(name => {
+    const b = document.createElement("button");
+    b.textContent = name; b.setAttribute("aria-pressed", name === current);
+    b.addEventListener("click", () => { P = {...BASE, ...all[name]}; current = name; syncControls(); renderPresets(); });
+    host.appendChild(b);
+  });
+}
+function markCustom(){ if (current){ current = null; renderPresets(); } }
+$("saveBtn").addEventListener("click", () => {
+  const name = $("saveName").value.trim();
+  if (!name){ msg.textContent = "Gib der Variante zuerst einen Namen."; return; }
+  custom[name] = {...P}; current = name;
+  try { localStorage.setItem("sw1-custom", JSON.stringify(custom)); msg.textContent = "Variante „" + name + "“ gemerkt."; }
+  catch(e){ msg.textContent = "Gemerkt, aber nur bis die Seite neu lädt."; }
+  $("saveName").value = ""; renderPresets();
+});
+$("copyBtn").addEventListener("click", async () => {
+  const txt = "Synthwave 1 Einstellungen: " + JSON.stringify(P);
+  try { await navigator.clipboard.writeText(txt); msg.textContent = "Einstellungen kopiert. Einfach in den Chat einfügen."; }
+  catch(e){ msg.textContent = txt; }
+});
+
+/* ---------- drawing ---------- */
+let tint = [255,255,255];
+function updateTint(){
+  const h = P.hue/60, c = 1, x = c*(1-Math.abs(h%2-1));
+  let [r,g,b] = h<1?[c,x,0]:h<2?[x,c,0]:h<3?[0,c,x]:h<4?[0,x,c]:h<5?[x,0,c]:[c,0,x];
+  const L = v => 255*(0.55+0.45*v);   // helle Pastellfarbe
+  tint = [L(r),L(g),L(b)].map(v => 255 + (v-255)*P.sat);
+}
+const nCv = document.createElement("canvas"), nCtx = nCv.getContext("2d");
+const bCv = document.createElement("canvas"), bCtx = bCv.getContext("2d");
+
+function drawBar(cy, thick, seed, alpha, dx){
+  const r = rng(seed), g = P.grain;
+  const s0 = Math.max(0.01,P.softC), s1 = Math.max(0.01,P.softS);
+  const half = thick/2*(1+Math.max(s0,s1)+P.wobble*1.6) + g;
+  const nw = Math.ceil(W/g)+2, nh = Math.max(2, Math.ceil(2*half/g));
+  if (nCv.width !== nw || nCv.height !== nh){ nCv.width = nw; nCv.height = nh; }
+  const img = nCtx.createImageData(nw, nh), d = img.data;
+  const soft = new Float32Array(nw), wob = new Float32Array(nw);
+  const seg = Math.max(4, Math.round(96/g));
+  let k0 = 0, k1 = (r()-.5)*P.wobble;
+  for (let x = 0; x < nw; x++){
+    const xn = Math.abs(x/(nw-1)*2-1);
+    soft[x] = s0 + (s1-s0)*Math.pow(xn, P.curve);
+    if (x % seg === 0){ k0 = k1; k1 = (r()-.5)*P.wobble; }
+    wob[x] = (k0 + (k1-k0)*(x%seg)/seg) * (1+2*xn*xn);
+  }
+  const [tr,tg,tb] = tint;
+  for (let y = 0; y < nh; y++){
+    const vy = ((y+.5)*g - half) / (thick/2);
+    for (let x = 0; x < nw; x++){
+      const i = (y*nw+x)*4; d[i+3] = 255;
+      const s = soft[x], v = Math.abs(vy + wob[x]);
+      let t = (1+s-v)/(2*s); if (t <= 0) continue; if (t > 1) t = 1;
+      t = t*t*(3-2*t);
+      const n = Math.random();
+      const grainy = (0.55+0.45*n) * (n < t*1.15 ? 1 : 0.35);
+      const lum = Math.min(1.6, t * (1 + (grainy-1)*P.noise) * P.bright);
+      const core = Math.max(0,t-0.9)/0.1*0.5;
+      d[i]   = lum*(tr+(255-tr)*core);
+      d[i+1] = lum*(tg+(255-tg)*core);
+      d[i+2] = lum*(tb+(255-tb)*core);
+    }
+  }
+  nCtx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = "lighter";
+  if (P.glow > 0){
+    const gh = half*2.4, gr = ctx.createLinearGradient(0, cy-gh, 0, cy+gh);
+    const c = "rgba("+tr.toFixed(0)+","+tg.toFixed(0)+","+tb.toFixed(0)+",";
+    gr.addColorStop(0, c+"0)"); gr.addColorStop(.5, c+P.glow+")"); gr.addColorStop(1, c+"0)");
+    ctx.fillStyle = gr; ctx.fillRect(0, cy-gh, W, gh*2);
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(nCv, dx-g, cy-half, nw*g, nh*g);
+  ctx.restore();
+}
+function drawBgNoise(){
+  if (P.bgNoise <= 0) return;
+  const g = Math.max(2,P.grain), nw = Math.ceil(W/g), nh = Math.ceil(H/g);
+  if (bCv.width !== nw || bCv.height !== nh){ bCv.width = nw; bCv.height = nh; }
+  const img = bCtx.createImageData(nw, nh), d = img.data;
+  for (let i = 0; i < d.length; i += 4){ const v = Math.random()*255; d[i]=v*tint[0]/255; d[i+1]=v*tint[1]/255; d[i+2]=v*tint[2]/255; d[i+3]=255; }
+  bCtx.putImageData(img,0,0);
+  ctx.save(); ctx.globalAlpha = P.bgNoise; ctx.imageSmoothingEnabled = false; ctx.drawImage(bCv,0,0,nw*g,nh*g); ctx.restore();
+}
+function tear(amount, seed){
+  const r = rng(seed), n = 3+Math.floor(r()*4);
+  for (let i = 0; i < n; i++){
+    const h = Math.floor(6+r()*40), y = Math.floor(r()*(H-h)), sh = Math.floor((r()-.5)*amount);
+    ctx.putImageData(ctx.getImageData(0,y,W,h), sh, y);
+  }
+}
+function scanlines(){
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  for (let y = 0; y < H; y += 4) ctx.fillRect(0,y,W,1.5);
+}
+const levelY = l => H*(P.levBot + (P.levTop-P.levBot)*l/5);
+function activeNote(t){ for (let i = 0; i < NOTES.length; i++){ const n = NOTES[i]; if (t >= n[0] && t < n[1]) return i; } return -1; }
+function lastEnded(t){ let bi = -1; for (let i = 0; i < NOTES.length; i++) if (NOTES[i][1] <= t && (bi < 0 || NOTES[i][1] > NOTES[bi][1])) bi = i; return bi; }
+
+let lastIdx = -1, onsetAt = 0;
+function frame(){
+  const t = au.currentTime - P.offset, now = performance.now();
+  ctx.fillStyle = "#000"; ctx.fillRect(0,0,W,H);
+  const boil = Math.floor(now / P.boil);
+  drawBgNoise();
+  const idx = activeNote(t);
+  if (idx !== lastIdx){ if (idx >= 0) onsetAt = now; lastIdx = idx; }
+  if (idx >= 0){
+    const n = NOTES[idx], lvl = n[2];
+    const thick = H*(lvl >= 4 ? 0.075 : lvl >= 2 ? 0.095 : 0.12)*P.thick;
+    const since = (now-onsetAt)/1000;
+    const settle = reduce ? 0 : Math.max(0, 1-since/0.16) * P.settle;
+    const cy = levelY(lvl) + settle*settle*H*0.06*(idx%2 ? 1 : -1);
+    const jx = reduce ? 0 : (Math.random()-.5)*(4+settle*40)*P.jitter*3;
+    if (P.echo && n[3]) drawBar(cy - thick*1.3, thick*0.45, boil*7+idx+99, 0.35, jx*1.6);
+    drawBar(cy, thick, boil*7+idx, 1, jx);
+    if (!reduce && P.tear > 0){
+      if (settle > 0) tear(200*settle*P.tear, boil+idx);
+      else if (Math.random() < 0.06*P.tear) tear(50*P.tear, boil+3);
+    }
+  } else if (!reduce && P.after > 0){
+    const pi = lastEnded(t);
+    if (pi >= 0){
+      const gone = t - NOTES[pi][1];
+      if (gone >= 0 && gone < P.after) drawBar(levelY(NOTES[pi][2]), H*0.03*P.thick, pi*13, 0.5*(1-gone/P.after), 0);
+    }
+  }
+  if (P.scan) scanlines();
+  if (!au.paused && au.currentTime >= END){ au.pause(); au.currentTime = END; }
+  if (recording && au.currentTime >= recStop) stopRecording();
+  drawTimeline();
+  $("time").textContent = fmt(au.currentTime) + " / " + fmt(END);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- timeline ---------- */
+const tl = $("tl"), tlc = $("tlc"), tctx = tlc.getContext("2d");
+function sizeTl(){ const r = tl.getBoundingClientRect(), d = devicePixelRatio||1; tlc.width = Math.round(r.width*d); tlc.height = Math.round(r.height*d); }
+function drawTimeline(){
+  const w = tlc.width, h = tlc.height, d = devicePixelRatio||1;
+  tctx.clearRect(0,0,w,h);
+  tctx.font = (12*d)+'px "Schibsted Grotesk", system-ui, sans-serif'; tctx.textBaseline = "top";
+  SECTIONS.forEach(([s,l]) => { const x = s/END*w; tctx.fillStyle = "#2c2d33"; tctx.fillRect(x,0,d,h); tctx.fillStyle = "#9a9893"; tctx.fillText(l, x+6*d, 5*d); });
+  const top = 24*d, rh = h-top-8*d;
+  NOTES.forEach(n => { const x0 = (n[0]+P.offset)/END*w, x1 = (n[1]+P.offset)/END*w; tctx.fillStyle = n[3] ? "#9a7bff" : "#ff5a3c"; tctx.fillRect(x0, top+rh*(1-n[2]/5)-2*d, Math.max(2*d,x1-x0), 5*d); });
+  if (recording){ tctx.fillStyle = "rgba(255,90,60,.18)"; tctx.fillRect(recStart/END*w, 0, (recStop-recStart)/END*w, h); }
+  tctx.fillStyle = "#fff"; tctx.fillRect(au.currentTime/END*w-d, 0, 2*d, h);
+}
+tl.addEventListener("click", e => { if (recording) return; const r = tl.getBoundingClientRect(); au.currentTime = Math.min(END, Math.max(0,(e.clientX-r.left)/r.width*END)); });
+
+/* ---------- transport & audio graph ---------- */
+let ac = null, dest = null;
+function ensureAudio(){
+  if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext||window.webkitAudioContext)();
+    const src = ac.createMediaElementSource(au);
+    dest = ac.createMediaStreamDestination();
+    src.connect(ac.destination); src.connect(dest);
+  } catch(e){ ac = null; }
+}
+async function toggle(){
+  if (recording) return;
+  ensureAudio();
+  try { if (au.paused){ if (au.currentTime >= END-0.05) au.currentTime = 0; await au.play(); } else au.pause(); }
+  catch(e){ msg.textContent = "Der Song konnte nicht abgespielt werden. Tippe noch einmal auf Abspielen."; }
+}
+au.addEventListener("play", () => $("play").textContent = "Pause");
+au.addEventListener("pause", () => $("play").textContent = "Abspielen");
+$("play").addEventListener("click", toggle);
+$("restart").addEventListener("click", () => { if (recording) return; au.currentTime = 0; lastIdx = -1; if (au.paused) toggle(); });
+$("fs").addEventListener("click", () => { const s = $("screen"); if (document.fullscreenElement) document.exitFullscreen(); else if (s.requestFullscreen) s.requestFullscreen().catch(()=>{}); });
+document.addEventListener("keydown", e => {
+  if (["INPUT","SELECT"].includes(e.target.tagName) && e.target.type !== "range") return;
+  if (e.code === "Space"){ e.preventDefault(); toggle(); }
+});
+
+/* ---------- recording ---------- */
+let recording = false, recorder = null, chunks = [], recStart = 0, recStop = 0, recMime = "";
+const MIMES = ["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+const canRecord = typeof MediaRecorder !== "undefined" && !!cv.captureStream;
+if (!canRecord){ $("recBtn").disabled = true; $("recNote").textContent = "Dieser Browser kann die Vorschau nicht aufnehmen. Probier es in Chrome."; }
+
+$("recBtn").addEventListener("click", async () => {
+  if (recording){ stopRecording(); return; }
+  ensureAudio();
+  if (!dest){ msg.textContent = "Ton konnte für die Aufnahme nicht eingebunden werden."; return; }
+  recMime = MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "";
+  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  try { recorder = new MediaRecorder(stream, recMime ? {mimeType: recMime, videoBitsPerSecond: 12e6, audioBitsPerSecond: 256e3} : {}); }
+  catch(e){ msg.textContent = "Aufnahme konnte nicht gestartet werden."; return; }
+  recMime = recorder.mimeType || recMime;
+  chunks = [];
+  recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = saveRecording;
+  recStart = $("recMode").value === "full" ? 0 : Math.min(au.currentTime, END-1);
+  recStop = $("recMode").value === "full" ? END : Math.min(END, recStart+10);
+  au.pause(); au.currentTime = recStart; lastIdx = -1;
+  recording = true; recorder.start(500);
+  try { await au.play(); } catch(e){ recording = false; recorder.stop(); msg.textContent = "Der Song konnte nicht gestartet werden."; return; }
+  $("recBtn").textContent = "Aufnahme stoppen"; $("recBadge").hidden = false;
+  msg.textContent = "Nimmt auf. Du kannst währenddessen Regler bewegen, das landet mit im Video.";
+});
+function stopRecording(){
+  if (!recording) return;
+  recording = false; au.pause();
+  if (recorder && recorder.state !== "inactive") recorder.stop();
+  $("recBtn").textContent = "Aufnehmen"; $("recBadge").hidden = true;
+}
+async function saveRecording(){
+  const ext = recMime.includes("mp4") ? "mp4" : "webm";
+  const blob = new Blob(chunks, {type: recMime || "video/webm"});
+  const name = "ACID_RAIN_Synthwave1_" + (current || "eigene").replace(/[^A-Za-z0-9äöüÄÖÜß_-]+/g,"_") + "." + ext;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  msg.textContent = "Gespeichert als " + name + (ext === "webm" ? ". Dein Browser nimmt nur WebM auf; das lässt sich in den meisten Schnittprogrammen öffnen." : ".");
+}
+
+au.addEventListener("error", () => { $("songPick").hidden = false; });
+$("songFile").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  au.src = URL.createObjectURL(f); $("songPick").hidden = true; msg.textContent = "Song geladen: " + f.name;
+});
+buildControls(); syncControls(); renderPresets();
+addEventListener("resize", sizeTl); sizeTl();
+requestAnimationFrame(frame);
+}
+</script>
+
+</body>
+</html>
